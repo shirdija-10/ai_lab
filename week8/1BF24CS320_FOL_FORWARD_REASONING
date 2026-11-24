@@ -1,0 +1,97 @@
+
+import re
+
+def parse_atom(atom):
+    name, args = atom.strip().split("(", 1)
+    args = args.rstrip(")")
+    return name.strip(), [x.strip() for x in args.split(",")]
+
+
+def unify(pattern, fact, subs):
+    p_name, p_args = parse_atom(pattern)
+    f_name, f_args = parse_atom(fact)
+
+    if p_name != f_name or len(p_args) != len(f_args):
+        return False
+
+    for p, f in zip(p_args, f_args):
+        if p[0].islower() and p not in subs:
+            subs[p] = f
+        elif p in subs:
+            if subs[p] != f:
+                return False
+        elif p != f:
+            return False
+
+    return True
+
+
+def substitute(atom, subs):
+    name, args = parse_atom(atom)
+    args = [subs.get(x, x) for x in args]
+    return name + "(" + ",".join(args) + ")"
+
+
+def fol_fc_ask(KB, query):
+    facts = [x.strip() for x in KB if "=>" not in x]
+    rules = [x.strip() for x in KB if "=>" in x]
+
+    while True:
+        new = []
+
+        for rule in rules:
+            premises, conclusion = rule.split("=>")
+            premises = [p.strip() for p in premises.split("&")]
+            
+            def match_all(index, subs):
+                if index == len(premises):
+                    result = substitute(conclusion.strip(), subs)
+                    if result not in facts and result not in new:
+                        new.append(result)
+                    return
+
+                for fact in facts:
+                    temp = subs.copy()
+                    if unify(premises[index], fact, temp):
+                        match_all(index + 1, temp)
+
+            match_all(0, {})
+
+        for fact in new:
+            if fact == query:
+                return True
+
+        if not new:
+            return query in facts
+
+        facts.extend(new)
+
+    return False
+
+
+# USER INPUT
+n = int(input("Enter number of facts and rules: "))
+
+KB = []
+
+print("Enter facts and rules:")
+for i in range(n):
+    KB.append(input())
+
+query = input("Enter query: ").strip()
+
+# EXECUTION
+if fol_fc_ask(KB, query):
+    print("Query is TRUE")
+else:
+    print("Query is FALSE")
+
+
+OUTPUT:
+Enter number of facts and rules: 3
+Enter facts and rules:
+Parent(John,Mary)
+Parent(Mary,Sam)
+Parent(x,y) & Parent(y,z) => Grandparent(x,z)
+Enter query: Grandparent(John,Sam)
+Query is TRUE
